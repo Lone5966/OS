@@ -1,0 +1,488 @@
+gcc filename.cpp -o filename  ->   ./filename    //////  gcc FIFO.cpp -lstdc++ -o FIFO
+
+
+gedit myscript.sh -> chmod +x myscript.sh -> ./myscript.sh
+
+
+
+Q. Write a shell script to display disk space usage of the file system, including the 
+total space, used space, available space, and usage percentage
+
+#!/bin/bash 
+ 
+# Get disk space usage for the root file system 
+disk_usage=$(df -h / | tail -n 1) 
+ 
+# Extract relevant information 
+total_space=$(echo "$disk_usage" | awk '{print $2}') 
+used_space=$(echo "$disk_usage" | awk '{print $3}') 
+available_space=$(echo "$disk_usage" | awk '{print $4}') 
+usage_percentage=$(echo "$disk_usage" | awk '{print $5}') 
+ 
+# Display the information 
+echo "Disk Space Usage for /:" 
+echo "========================" 
+echo "Total Space: $total_space" 
+echo "Used Space: $used_space" 
+echo "Available Space: $available_space" 
+echo "Usage Percentage: $usage_percentage"
+
+
+
+Q. Write a shell script that implements various file and directory-related 
+commands 
+
+#!/bin/bash 
+ 
+# Define variables for directory and file names 
+BASE_DIR="example_dir" 
+FILE1="file1.txt" 
+FILE2="file2.txt" 
+FILE3="file3.txt" 
+COPY_DEST="copy_dest.txt" 
+MOVE_DEST="move_dest.txt" 
+ 
+# Create a base directory 
+echo "Creating directory: $BASE_DIR" 
+mkdir -p $BASE_DIR 
+ 
+# Change to the base directory 
+cd $BASE_DIR 
+ 
+# Create files 
+echo "Creating files: $FILE1, $FILE2, $FILE3" 
+touch $FILE1 $FILE2 $FILE3 
+ 
+# Copy a file 
+echo "Copying $FILE1 to $COPY_DEST" 
+cp $FILE1 $COPY_DEST 
+ 
+# Move a file 
+echo "Moving $FILE2 to $MOVE_DEST" 
+mv $FILE2 $MOVE_DEST 
+ 
+# Delete a file 
+echo "Deleting $FILE3" 
+rm $FILE3 
+ 
+# List directory contents 
+echo "Listing directory contents:" 
+ls -l 
+ 
+# Change back to the original directory 
+cd .. 
+ 
+# Delete the base directory and its contents 
+echo "Deleting directory: $BASE_DIR" 
+rm -r $BASE_DIR 
+ 
+echo "Script execution completed."
+
+
+
+Q. Write a shell script that checks and sets file system permissions for files 
+ 
+#!/bin/bash 
+ 
+# Check if the correct number of arguments is provided 
+if [ $# -ne 2 ]; then 
+    echo "Usage: $0 <filename> <permissions>" 
+    exit 1 
+fi 
+ 
+FILENAME=$1 
+PERMISSIONS=$2 
+ 
+# Check if the file exists 
+if [ ! -f "$FILENAME" ]; then 
+    echo "File $FILENAME does not exist." 
+    exit 1 
+fi 
+ 
+# Display current ownership and permissions 
+echo "Current ownership and permissions:" 
+ls -ld "$FILENAME" 
+ 
+# Get the current permissions 
+CURRENT_PERM=$(stat -c "%a" "$FILENAME") 
+ 
+# Check if the permissions are already set 
+if [ "$CURRENT_PERM" -eq "$PERMISSIONS" ]; then 
+    echo "No changes needed." 
+else 
+    echo "Setting permissions to $PERMISSIONS" 
+    chmod "$PERMISSIONS" "$FILENAME" 
+    echo "Permissions updated successfully." 
+    ls -ld "$FILENAME" 
+fi 
+
+
+
+
+Q. Develop a program to demonstrate process creation, termination, and 
+communication using PIPE as an IPC mechanism. 
+ 
+#include <stdio.h> 
+#include <stdlib.h> 
+#include <string.h> 
+#include <unistd.h> 
+#include <sys/wait.h> 
+ 
+// processA (The Parent): Gets a string from the user and writes it to the pipe. 
+void processA(int writefd) 
+{ 
+    char buff[80]; 
+    printf("Enter a string: "); 
+    fgets(buff, 80, stdin); 
+ 
+    // Remove the newline character that fgets adds at the end. 
+    int len = strlen(buff); 
+    if (buff[len - 1] == '\n') 
+    { 
+        len--; 
+    } 
+ 
+    // Write the string's data into the pipe. 
+    write(writefd, buff, len); 
+} 
+ 
+// processB (The Child): Reads the string from the pipe and reverses it. 
+void processB(int readfd) 
+{ 
+    char str[80]; 
+ 
+    // Read from the pipe. This call will wait until the parent writes something. 
+    int n = read(readfd, str, 80); 
+ 
+    // The data from read() isn't a string yet, so add the null terminator. 
+    str[n] = '\0'; 
+ 
+    // Standard algorithm to reverse the string. 
+    int i = 0; 
+    int j = strlen(str) - 1; 
+    while (i < j) 
+    { 
+        char temp = str[i]; 
+        str[i] = str[j]; 
+        str[j] = temp; 
+        i++; 
+        j--; 
+    } 
+ 
+    printf("Reversed string: %s\n", str); 
+} 
+ 
+int main() 
+{ 
+    int pipe1[2];   // Holds two file descriptors: pipe1[0] for reading, pipe1[1] for 
+writing. 
+    pid_t childpid; // Stores the process ID after forking. 
+ 
+    // Create the pipe. This must be done before forking the process. 
+    if (pipe(pipe1) == -1) 
+    { 
+        perror("pipe"); 
+        exit(EXIT_FAILURE); 
+    } 
+ 
+    // Create a child process. 
+    childpid = fork(); 
+ 
+    // Check if forking failed 
+    if (childpid == -1) 
+    { 
+        perror("fork"); 
+        exit(EXIT_FAILURE); 
+    } 
+ 
+    // The code now runs in two processes. We use the childpid to differentiate. 
+    if (childpid == 0) 
+    { 
+        // --- CHILD's Code --- 
+        // The child only reads, so close the unused write-end of the pipe. 
+        close(pipe1[1]); 
+        processB(pipe1[0]); // Run the child's function with the read-end. 
+        close(pipe1[0]);    // Close the read-end after use. 
+        exit(EXIT_SUCCESS); // Terminate the child process. 
+    } 
+    else 
+    { 
+        // --- PARENT's Code --- 
+        // The parent only writes, so close the unused read-end. 
+        close(pipe1[0]); 
+        processA(pipe1[1]); // Run the parent's function with the write-end. 
+        close(pipe1[1]);    // Close the write-end after use. 
+ 
+        // Wait for the child process to terminate. 
+        wait(NULL); 
+    } 
+ 
+    return EXIT_SUCCESS; 
+} 
+
+
+Q.FIFO
+
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n, frameSize;
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    vector<int> pages(n);
+    cout << "Enter the page reference string:\n";
+    for (int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> frameSize;
+
+    queue<int> frames;
+    vector<int> inMemory(frameSize, -1);
+
+    int pageFaults = 0, pageHits = 0;
+
+    for (int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check if page is already in memory
+        for (int j = 0; j < frameSize; j++) {
+            if (inMemory[j] == page) {
+                found = true;
+                pageHits++;
+                break;
+            }
+        }
+
+        if (!found) {
+            // Page fault occurs
+            pageFaults++;
+
+            // If frame is full, remove oldest
+            if (frames.size() == frameSize) {
+                int oldest = frames.front();
+                frames.pop();
+
+                // Remove from memory
+                for (int j = 0; j < frameSize; j++) {
+                    if (inMemory[j] == oldest) {
+                        inMemory[j] = -1;
+                        break;
+                    }
+                }
+            }
+
+            // Add new page
+            frames.push(page);
+            for (int j = 0; j < frameSize; j++) {
+                if (inMemory[j] == -1) {
+                    inMemory[j] = page;
+                    break;
+                }
+            }
+        }
+
+        // Print current frame status
+        cout << "After accessing page " << page << " -> ";
+        for (int j = 0; j < frameSize; j++) {
+            if (inMemory[j] == -1)
+                cout << "- ";
+            else
+                cout << inMemory[j] << " ";
+        }
+        cout << (found ? "(Hit)" : "(Miss)") << endl;
+    }
+
+    cout << "\n==============================\n";
+    cout << "Total Page Faults : " << pageFaults << endl;
+    cout << "Total Page Hits   : " << pageHits << endl;
+    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
+    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
+    cout << "==============================\n";
+}
+
+
+
+
+
+
+Q. LRU:
+
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, frameSize;
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    vector<int> pages(n);
+    cout << "Enter the page reference string:\n";
+    for (int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> frameSize;
+
+    vector<int> frame(frameSize, -1);
+    vector<int> lastUsed(frameSize, -1);
+
+    int pageFaults = 0, pageHits = 0, time = 0;
+
+    for (int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check if already present
+        for (int j = 0; j < frameSize; j++) {
+            if (frame[j] == page) {
+                found = true;
+                pageHits++;
+                lastUsed[j] = time++;
+                break;
+            }
+        }
+
+        if (!found) {
+            pageFaults++;
+
+            // Find LRU index
+            int lruIndex = 0;
+            for (int j = 1; j < frameSize; j++) {
+                if (lastUsed[j] < lastUsed[lruIndex])
+                    lruIndex = j;
+            }
+
+            // Replace LRU
+            frame[lruIndex] = page;
+            lastUsed[lruIndex] = time++;
+        }
+
+        // Print status
+        cout << "After accessing page " << page << " -> ";
+        for (int j = 0; j < frameSize; j++) {
+            if (frame[j] == -1)
+                cout << "- ";
+            else
+                cout << frame[j] << " ";
+        }
+        cout << (found ? "(Hit)" : "(Miss)") << endl;
+    }
+
+    cout << "\n==============================\n";
+    cout << "Total Page Faults : " << pageFaults << endl;
+    cout << "Total Page Hits   : " << pageHits << endl;
+    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
+    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
+    cout << "==============================\n";
+}
+
+
+
+
+
+
+
+Q.Optimal
+
+#include <iostream>
+#include <vector>
+#include <limits>
+using namespace std;
+
+int main() {
+    int n, frameSize;
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    vector<int> pages(n);
+    cout << "Enter the page reference string:\n";
+    for (int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> frameSize;
+
+    vector<int> frame(frameSize, -1);
+    int pageFaults = 0, pageHits = 0;
+
+    for (int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check hit
+        for (int j = 0; j < frameSize; j++) {
+            if (frame[j] == page) {
+                found = true;
+                pageHits++;
+                break;
+            }
+        }
+
+        if (!found) {
+            pageFaults++;
+
+            int replaceIndex = -1, farthest = -1;
+
+            // Check empty slot first
+            for (int j = 0; j < frameSize; j++) {
+                if (frame[j] == -1) {
+                    replaceIndex = j;
+                    break;
+                }
+            }
+
+            // If no empty slot, choose optimal
+            if (replaceIndex == -1) {
+                for (int j = 0; j < frameSize; j++) {
+                    int nextUse = -1;
+
+                    for (int k = i + 1; k < n; k++) {
+                        if (pages[k] == frame[j]) {
+                            nextUse = k;
+                            break;
+                        }
+                    }
+
+                    if (nextUse == -1) {
+                        replaceIndex = j;
+                        break;
+                    }
+
+                    if (nextUse > farthest) {
+                        farthest = nextUse;
+                        replaceIndex = j;
+                    }
+                }
+            }
+
+            frame[replaceIndex] = page;
+        }
+
+        // Print status
+        cout << "After accessing page " << page << " -> ";
+        for (int j = 0; j < frameSize; j++) {
+            if (frame[j] == -1)
+                cout << "- ";
+            else
+                cout << frame[j] << " ";
+        }
+        cout << (found ? "(Hit)" : "(Miss)") << endl;
+    }
+
+    cout << "\n==============================\n";
+    cout << "Total Page Faults : " << pageFaults << endl;
+    cout << "Total Page Hits   : " << pageHits << endl;
+    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
+    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
+    cout << "==============================\n";
+}
+
+
