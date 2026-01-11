@@ -1,488 +1,1278 @@
-gcc filename.cpp -o filename  ->   ./filename    //////  gcc FIFO.cpp -lstdc++ -o FIFO
+########## Menu driven script to display disk usage
 
+while true
+do
+    echo "--------Disk Space Usage Menu--------------"
+    echo "1. Display Total Space"
+    echo "2. Display Used Space"
+    echo "3. Display Available Space"
+    echo "4. Display Usage Percentage"
+    echo "5. Display All Details"
+    echo "6. Exit"
+    echo -n "Enter your choice : "
+    read choice
 
-gedit myscript.sh -> chmod +x myscript.sh -> ./myscript.sh
+    case $choice in
+        1)
+           echo "Total Space:"
+           df -h --output=size
+           ;;
+        2)
+           echo "Used Space:"
+           df -h --output=used
+           ;;
+        3)
+           echo "Available Space:"
+           df -h --output=avail
+           ;;
+        4)
+           echo "Usage Percentage:"
+           df -h --output=pcent
+           ;;
+        5)
+           echo "All Disk Usage Details:"
+           df -h --output=source,size,used,avail,pcent | column -t
+           ;;
+        6)
+           echo "Exiting..."
+           exit 0
+           ;;
+        *)
+           echo "Invalid choice!"
+           ;;
+    esac
+    echo ""
+done
 
+-------------------------------------------------
 
+########## PIPE AS AN IPC MECHANISM
 
-Q. Write a shell script to display disk space usage of the file system, including the 
-total space, used space, available space, and usage percentage
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
 
-#!/bin/bash 
- 
-# Get disk space usage for the root file system 
-disk_usage=$(df -h / | tail -n 1) 
- 
-# Extract relevant information 
-total_space=$(echo "$disk_usage" | awk '{print $2}') 
-used_space=$(echo "$disk_usage" | awk '{print $3}') 
-available_space=$(echo "$disk_usage" | awk '{print $4}') 
-usage_percentage=$(echo "$disk_usage" | awk '{print $5}') 
- 
-# Display the information 
-echo "Disk Space Usage for /:" 
-echo "========================" 
-echo "Total Space: $total_space" 
-echo "Used Space: $used_space" 
-echo "Available Space: $available_space" 
-echo "Usage Percentage: $usage_percentage"
+// Function declarations
+void processA(int writefd);
+void processB(int readfd);
 
+// Parent process: Write to pipe
+void processA(int writefd) {
+    char buff[80];
+    int len;
 
+    printf("Enter a string: ");
+    fgets(buff, sizeof(buff), stdin);
 
-Q. Write a shell script that implements various file and directory-related 
-commands 
-
-#!/bin/bash 
- 
-# Define variables for directory and file names 
-BASE_DIR="example_dir" 
-FILE1="file1.txt" 
-FILE2="file2.txt" 
-FILE3="file3.txt" 
-COPY_DEST="copy_dest.txt" 
-MOVE_DEST="move_dest.txt" 
- 
-# Create a base directory 
-echo "Creating directory: $BASE_DIR" 
-mkdir -p $BASE_DIR 
- 
-# Change to the base directory 
-cd $BASE_DIR 
- 
-# Create files 
-echo "Creating files: $FILE1, $FILE2, $FILE3" 
-touch $FILE1 $FILE2 $FILE3 
- 
-# Copy a file 
-echo "Copying $FILE1 to $COPY_DEST" 
-cp $FILE1 $COPY_DEST 
- 
-# Move a file 
-echo "Moving $FILE2 to $MOVE_DEST" 
-mv $FILE2 $MOVE_DEST 
- 
-# Delete a file 
-echo "Deleting $FILE3" 
-rm $FILE3 
- 
-# List directory contents 
-echo "Listing directory contents:" 
-ls -l 
- 
-# Change back to the original directory 
-cd .. 
- 
-# Delete the base directory and its contents 
-echo "Deleting directory: $BASE_DIR" 
-rm -r $BASE_DIR 
- 
-echo "Script execution completed."
-
-
-
-Q. Write a shell script that checks and sets file system permissions for files 
- 
-#!/bin/bash 
- 
-# Check if the correct number of arguments is provided 
-if [ $# -ne 2 ]; then 
-    echo "Usage: $0 <filename> <permissions>" 
-    exit 1 
-fi 
- 
-FILENAME=$1 
-PERMISSIONS=$2 
- 
-# Check if the file exists 
-if [ ! -f "$FILENAME" ]; then 
-    echo "File $FILENAME does not exist." 
-    exit 1 
-fi 
- 
-# Display current ownership and permissions 
-echo "Current ownership and permissions:" 
-ls -ld "$FILENAME" 
- 
-# Get the current permissions 
-CURRENT_PERM=$(stat -c "%a" "$FILENAME") 
- 
-# Check if the permissions are already set 
-if [ "$CURRENT_PERM" -eq "$PERMISSIONS" ]; then 
-    echo "No changes needed." 
-else 
-    echo "Setting permissions to $PERMISSIONS" 
-    chmod "$PERMISSIONS" "$FILENAME" 
-    echo "Permissions updated successfully." 
-    ls -ld "$FILENAME" 
-fi 
-
-
-
-
-Q. Develop a program to demonstrate process creation, termination, and 
-communication using PIPE as an IPC mechanism. 
- 
-#include <stdio.h> 
-#include <stdlib.h> 
-#include <string.h> 
-#include <unistd.h> 
-#include <sys/wait.h> 
- 
-// processA (The Parent): Gets a string from the user and writes it to the pipe. 
-void processA(int writefd) 
-{ 
-    char buff[80]; 
-    printf("Enter a string: "); 
-    fgets(buff, 80, stdin); 
- 
-    // Remove the newline character that fgets adds at the end. 
-    int len = strlen(buff); 
-    if (buff[len - 1] == '\n') 
-    { 
-        len--; 
-    } 
- 
-    // Write the string's data into the pipe. 
-    write(writefd, buff, len); 
-} 
- 
-// processB (The Child): Reads the string from the pipe and reverses it. 
-void processB(int readfd) 
-{ 
-    char str[80]; 
- 
-    // Read from the pipe. This call will wait until the parent writes something. 
-    int n = read(readfd, str, 80); 
- 
-    // The data from read() isn't a string yet, so add the null terminator. 
-    str[n] = '\0'; 
- 
-    // Standard algorithm to reverse the string. 
-    int i = 0; 
-    int j = strlen(str) - 1; 
-    while (i < j) 
-    { 
-        char temp = str[i]; 
-        str[i] = str[j]; 
-        str[j] = temp; 
-        i++; 
-        j--; 
-    } 
- 
-    printf("Reversed string: %s\n", str); 
-} 
- 
-int main() 
-{ 
-    int pipe1[2];   // Holds two file descriptors: pipe1[0] for reading, pipe1[1] for 
-writing. 
-    pid_t childpid; // Stores the process ID after forking. 
- 
-    // Create the pipe. This must be done before forking the process. 
-    if (pipe(pipe1) == -1) 
-    { 
-        perror("pipe"); 
-        exit(EXIT_FAILURE); 
-    } 
- 
-    // Create a child process. 
-    childpid = fork(); 
- 
-    // Check if forking failed 
-    if (childpid == -1) 
-    { 
-        perror("fork"); 
-        exit(EXIT_FAILURE); 
-    } 
- 
-    // The code now runs in two processes. We use the childpid to differentiate. 
-    if (childpid == 0) 
-    { 
-        // --- CHILD's Code --- 
-        // The child only reads, so close the unused write-end of the pipe. 
-        close(pipe1[1]); 
-        processB(pipe1[0]); // Run the child's function with the read-end. 
-        close(pipe1[0]);    // Close the read-end after use. 
-        exit(EXIT_SUCCESS); // Terminate the child process. 
-    } 
-    else 
-    { 
-        // --- PARENT's Code --- 
-        // The parent only writes, so close the unused read-end. 
-        close(pipe1[0]); 
-        processA(pipe1[1]); // Run the parent's function with the write-end. 
-        close(pipe1[1]);    // Close the write-end after use. 
- 
-        // Wait for the child process to terminate. 
-        wait(NULL); 
-    } 
- 
-    return EXIT_SUCCESS; 
-} 
-
-
-Q.FIFO
-
-#include <iostream>
-#include <queue>
-#include <vector>
-using namespace std;
-
-int main() {
-    int n, frameSize;
-    cout << "Enter number of pages: ";
-    cin >> n;
-
-    vector<int> pages(n);
-    cout << "Enter the page reference string:\n";
-    for (int i = 0; i < n; i++)
-        cin >> pages[i];
-
-    cout << "Enter number of frames: ";
-    cin >> frameSize;
-
-    queue<int> frames;
-    vector<int> inMemory(frameSize, -1);
-
-    int pageFaults = 0, pageHits = 0;
-
-    for (int i = 0; i < n; i++) {
-        int page = pages[i];
-        bool found = false;
-
-        // Check if page is already in memory
-        for (int j = 0; j < frameSize; j++) {
-            if (inMemory[j] == page) {
-                found = true;
-                pageHits++;
-                break;
-            }
-        }
-
-        if (!found) {
-            // Page fault occurs
-            pageFaults++;
-
-            // If frame is full, remove oldest
-            if (frames.size() == frameSize) {
-                int oldest = frames.front();
-                frames.pop();
-
-                // Remove from memory
-                for (int j = 0; j < frameSize; j++) {
-                    if (inMemory[j] == oldest) {
-                        inMemory[j] = -1;
-                        break;
-                    }
-                }
-            }
-
-            // Add new page
-            frames.push(page);
-            for (int j = 0; j < frameSize; j++) {
-                if (inMemory[j] == -1) {
-                    inMemory[j] = page;
-                    break;
-                }
-            }
-        }
-
-        // Print current frame status
-        cout << "After accessing page " << page << " -> ";
-        for (int j = 0; j < frameSize; j++) {
-            if (inMemory[j] == -1)
-                cout << "- ";
-            else
-                cout << inMemory[j] << " ";
-        }
-        cout << (found ? "(Hit)" : "(Miss)") << endl;
+    // Remove newline
+    len = strlen(buff);
+    if (buff[len - 1] == '\n') {
+        buff[len - 1] = '\0';
+        len--;
     }
 
-    cout << "\n==============================\n";
-    cout << "Total Page Faults : " << pageFaults << endl;
-    cout << "Total Page Hits   : " << pageHits << endl;
-    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
-    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
-    cout << "==============================\n";
+    // Write to pipe
+    write(writefd, buff, len);
+
+    close(writefd);   // Close write end
 }
 
+// Child process: Read from pipe and reverse the string
+void processB(int readfd) {
+    int n;
+    char str[80], temp;
+    int i, j;
 
+    // Read from pipe
+    n = read(readfd, str, sizeof(str) - 1);
 
-
-
-
-Q. LRU:
-
-#include <iostream>
-#include <vector>
-#include <algorithm>
-using namespace std;
-
-int main() {
-    int n, frameSize;
-    cout << "Enter number of pages: ";
-    cin >> n;
-
-    vector<int> pages(n);
-    cout << "Enter the page reference string:\n";
-    for (int i = 0; i < n; i++)
-        cin >> pages[i];
-
-    cout << "Enter number of frames: ";
-    cin >> frameSize;
-
-    vector<int> frame(frameSize, -1);
-    vector<int> lastUsed(frameSize, -1);
-
-    int pageFaults = 0, pageHits = 0, time = 0;
-
-    for (int i = 0; i < n; i++) {
-        int page = pages[i];
-        bool found = false;
-
-        // Check if already present
-        for (int j = 0; j < frameSize; j++) {
-            if (frame[j] == page) {
-                found = true;
-                pageHits++;
-                lastUsed[j] = time++;
-                break;
-            }
-        }
-
-        if (!found) {
-            pageFaults++;
-
-            // Find LRU index
-            int lruIndex = 0;
-            for (int j = 1; j < frameSize; j++) {
-                if (lastUsed[j] < lastUsed[lruIndex])
-                    lruIndex = j;
-            }
-
-            // Replace LRU
-            frame[lruIndex] = page;
-            lastUsed[lruIndex] = time++;
-        }
-
-        // Print status
-        cout << "After accessing page " << page << " -> ";
-        for (int j = 0; j < frameSize; j++) {
-            if (frame[j] == -1)
-                cout << "- ";
-            else
-                cout << frame[j] << " ";
-        }
-        cout << (found ? "(Hit)" : "(Miss)") << endl;
+    if (n < 0) {
+        perror("read");
+        exit(EXIT_FAILURE);
     }
 
-    cout << "\n==============================\n";
-    cout << "Total Page Faults : " << pageFaults << endl;
-    cout << "Total Page Hits   : " << pageHits << endl;
-    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
-    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
-    cout << "==============================\n";
+    str[n] = '\0'; // Null terminate
+
+    // Reverse string
+    i = 0;
+    j = strlen(str) - 1;
+
+    while (i < j) {
+        temp = str[i];
+        str[i] = str[j];
+        str[j] = temp;
+        i++;
+        j--;
+    }
+
+    printf("Reversed string: %s\n", str);
+
+    close(readfd);   // Close read end
 }
 
+int main(void) {
+    int pipe1[2];
+    pid_t childpid;
 
+    // Create pipe
+    if (pipe(pipe1) == -1) {
+        perror("pipe");
+        exit(EXIT_FAILURE);
+    }
 
+    // Create child process
+    childpid = fork();
 
+    if (childpid < 0) {
+        perror("fork");
+        exit(EXIT_FAILURE);
+    }
 
+    // Child process
+    if (childpid == 0) {
+        close(pipe1[1]);       // Close write end
+        processB(pipe1[0]);    // Read and reverse
+        exit(EXIT_SUCCESS);
+    }
+    // Parent process
+    else {
+        close(pipe1[0]);       // Close read end
+        processA(pipe1[1]);    // Write input
+        wait(NULL);            // Wait for child
+    }
 
+    return EXIT_SUCCESS;
+}
 
-Q.Optimal
+----------------------------------------------------------------
+
+############# FCFS
 
 #include <iostream>
-#include <vector>
-#include <limits>
 using namespace std;
 
 int main() {
-    int n, frameSize;
-    cout << "Enter number of pages: ";
+    int n;
+    cout << "Enter number of processes: ";
     cin >> n;
 
-    vector<int> pages(n);
-    cout << "Enter the page reference string:\n";
-    for (int i = 0; i < n; i++)
-        cin >> pages[i];
-
-    cout << "Enter number of frames: ";
-    cin >> frameSize;
-
-    vector<int> frame(frameSize, -1);
-    int pageFaults = 0, pageHits = 0;
+    int at[20], bt[20], ct[20], tat[20], wt[20];
 
     for (int i = 0; i < n; i++) {
-        int page = pages[i];
-        bool found = false;
+        cout << "Enter AT & BT for P" << i << ": ";
+        cin >> at[i] >> bt[i];
+    }
 
-        // Check hit
-        for (int j = 0; j < frameSize; j++) {
-            if (frame[j] == page) {
-                found = true;
-                pageHits++;
-                break;
+    int time = 0;
+
+    for (int i = 0; i < n; i++) { 
+        if (time < at[i]) 
+            time = at[i];
+
+        time += bt[i];
+        ct[i] = time;
+        tat[i] = ct[i] - at[i];
+        wt[i]  = tat[i] - bt[i];
+    }
+
+    cout << "\nProcess\tAT\tBT\tCT\tTAT\tWT\n";
+    for (int i = 0; i < n; i++)
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i] << "\t"
+             << ct[i] << "\t" << tat[i] << "\t" << wt[i] << "\n";
+
+    // ---------- Calculate Averages ----------
+    float avgTAT = 0, avgWT = 0;
+    for (int i = 0; i < n; i++) {
+        avgTAT += tat[i];
+        avgWT  += wt[i];
+    }
+
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+-------------------------------------------
+
+########### Priority NP
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n;
+    cout << "Enter number of processes: ";
+    cin >> n;
+
+    int at[20], bt[20], pri[20], ct[20], tat[20], wt[20];
+    bool done[20] = {false};
+
+    for (int i = 0; i < n; i++) {
+        cout << "Enter AT, BT & Priority for P" << i << ": ";
+        cin >> at[i] >> bt[i] >> pri[i];
+    }
+
+    int time = 0, completed = 0;
+
+    // -------- Priority Non-Preemptive --------
+    while (completed < n) {
+        int idx = -1, bestPri = 9999;
+
+        for (int i = 0; i < n; i++) {
+            if (!done[i] && at[i] <= time && pri[i] < bestPri) {
+                bestPri = pri[i];
+                idx = i;
             }
         }
 
-        if (!found) {
-            pageFaults++;
+        if (idx == -1) { 
+            time++; 
+            continue;
+        }
 
-            int replaceIndex = -1, farthest = -1;
+        time += bt[idx];
+        ct[idx] = time;
+        tat[idx] = ct[idx] - at[idx];
+        wt[idx]  = tat[idx] - bt[idx];
+        done[idx] = true;
+        completed++;
+    }
 
-            // Check empty slot first
-            for (int j = 0; j < frameSize; j++) {
-                if (frame[j] == -1) {
-                    replaceIndex = j;
-                    break;
+    // -------- Output Table --------
+    cout << "\nProcess\tAT\tBT\tPR\tCT\tTAT\tWT\n";
+
+    float avgTAT = 0, avgWT = 0;
+
+    for (int i = 0; i < n; i++) {
+        avgTAT += tat[i];
+        avgWT  += wt[i];
+
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i]
+             << "\t" << pri[i] << "\t" << ct[i]
+             << "\t" << tat[i] << "\t" << wt[i] << "\n";
+    }
+
+    // -------- Averages --------
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+-------------------------------------------
+
+############ PRIORITY P
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n;
+    cout << "Enter number of processes: ";
+    cin >> n;
+
+    int at[20], bt[20], pri[20], rt[20], ct[20], tat[20], wt[20];
+
+    for (int i = 0; i < n; i++) {
+        cout << "Enter AT, BT & Priority for P" << i << ": ";
+        cin >> at[i] >> bt[i] >> pri[i];
+        rt[i] = bt[i];    // remaining time
+    }
+
+    int time = 0, completed = 0;
+
+    // -------- Priority Preemptive --------
+    while (completed < n) {
+        int idx = -1, bestPri = 9999;
+
+        // pick the process with highest priority (lowest pri number)
+        for (int i = 0; i < n; i++) {
+            if (rt[i] > 0 && at[i] <= time && pri[i] < bestPri) {
+                bestPri = pri[i];
+                idx = i;
+            }
+        }
+
+        // if no process has arrived yet
+        if (idx == -1) {
+            time++;
+            continue;
+        }
+
+        // Execute for 1 time unit (preemption possible)
+        rt[idx]--;
+        time++;
+
+        // When a process completes
+        if (rt[idx] == 0) {
+            ct[idx] = time;
+            completed++;
+        }
+    }
+
+    // -------- Print Results --------
+    cout << "\nProcess\tAT\tBT\tPR\tCT\tTAT\tWT\n";
+
+    float avgTAT = 0, avgWT = 0;
+
+    for (int i = 0; i < n; i++) {
+        tat[i] = ct[i] - at[i];
+        wt[i]  = tat[i] - bt[i];
+
+        avgTAT += tat[i];
+        avgWT  += wt[i];
+
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i]
+             << "\t" << pri[i] << "\t" << ct[i]
+             << "\t" << tat[i] << "\t" << wt[i] << "\n";
+    }
+
+    // -------- Averages --------
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+-----------------------------------
+
+###### ROUND ROBIN
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n, q;
+    cout << "Enter number of processes: ";
+    cin >> n;
+
+    int at[20], bt[20], rem[20], ct[20];
+
+    for (int i = 0; i < n; i++) {
+        cout << "Enter AT & BT for P" << i << ": ";
+        cin >> at[i] >> bt[i];
+        rem[i] = bt[i];       // remaining time = burst time initially
+    }
+
+    cout << "Enter Time Quantum: ";
+    cin >> q;
+
+    int time = 0, completed = 0;
+
+    // -------- Round Robin Execution --------
+    while (completed < n) {
+        bool doneSomething = false;
+
+        for (int i = 0; i < n; i++) {
+            if (rem[i] > 0 && at[i] <= time) {
+
+                doneSomething = true;
+
+                if (rem[i] > q) {
+                    time += q;
+                    rem[i] -= q;
+                }
+                else { 
+                    time += rem[i];
+                    rem[i] = 0;
+                    ct[i] = time;
+                    completed++;
                 }
             }
+        }
 
-            // If no empty slot, choose optimal
-            if (replaceIndex == -1) {
-                for (int j = 0; j < frameSize; j++) {
-                    int nextUse = -1;
+        if (!doneSomething)
+            time++;   // no process arrived yet → move time forward
+    }
 
-                    for (int k = i + 1; k < n; k++) {
-                        if (pages[k] == frame[j]) {
-                            nextUse = k;
+    // -------- Print Table --------
+    cout << "\nProcess\tAT\tBT\tCT\tTAT\tWT\n";
+
+    float avgTAT = 0, avgWT = 0;
+
+    for (int i = 0; i < n; i++) {
+        int tat = ct[i] - at[i];
+        int wt  = tat - bt[i];
+
+        avgTAT += tat;
+        avgWT  += wt;
+
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i] << "\t"
+             << ct[i] << "\t" << tat << "\t" << wt << "\n";
+    }
+
+    // -------- Averages --------
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+----------------------
+
+############### SJF NP
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n;
+    cout << "Enter number of processes: ";
+    cin >> n;
+
+    int at[20], bt[20], ct[20], tat[20], wt[20];
+    bool done[20] = {false};
+
+    for (int i = 0; i < n; i++) {
+        cout << "Enter AT & BT for P" << i << ": ";
+        cin >> at[i] >> bt[i];
+    }
+
+    int time = 0, completed = 0;
+
+    while (completed < n) {
+        int idx = -1, minBT = 9999;
+
+        for (int i = 0; i < n; i++) {
+            if (!done[i] && at[i] <= time && bt[i] < minBT) {
+                minBT = bt[i];
+                idx = i;
+            }
+        }
+
+        if (idx == -1) { 
+            time++; 
+            continue; 
+        }
+
+        time += bt[idx];
+        ct[idx] = time;
+        tat[idx] = ct[idx] - at[idx];
+        wt[idx]  = tat[idx] - bt[idx];
+        done[idx] = true;
+        completed++;
+    }
+
+    cout << "\nProcess\tAT\tBT\tCT\tTAT\tWT\n";
+    for (int i = 0; i < n; i++)
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i] << "\t"
+             << ct[i] << "\t" << tat[i] << "\t" << wt[i] << "\n";
+
+    // ---------- Calculate Average Times ----------
+    float avgTAT = 0, avgWT = 0;
+    for (int i = 0; i < n; i++) {
+        avgTAT += tat[i];
+        avgWT  += wt[i];
+    }
+
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+--------------------------------------------
+
+##### SRTF P
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n;
+    cout << "Enter number of processes: ";
+    cin >> n;
+
+    int at[20], bt[20], rt[20], ct[20], tat[20], wt[20];
+
+    for (int i = 0; i < n; i++) {
+        cout << "Enter AT & BT for P" << i << ": ";
+        cin >> at[i] >> bt[i];
+        rt[i] = bt[i];  // remaining time initially burst time
+    }
+
+    int time = 0, completed = 0;
+
+    while (completed < n) {
+        int idx = -1, minRT = 9999;
+
+        // Find process with shortest remaining time among arrived processes
+        for (int i = 0; i < n; i++) {
+            if (at[i] <= time && rt[i] > 0 && rt[i] < minRT) {
+                minRT = rt[i];
+                idx = i;
+            }
+        }
+
+        // If no process has arrived, move time forward
+        if (idx == -1) {
+            time++;
+            continue;
+        }
+
+        // Execute the selected process for 1 time unit
+        rt[idx]--;
+        time++;
+
+        // When a process completes
+        if (rt[idx] == 0) {
+            completed++;
+            ct[idx] = time;
+            tat[idx] = ct[idx] - at[idx];
+            wt[idx]  = tat[idx] - bt[idx];
+        }
+    }
+
+    cout << "\nProcess\tAT\tBT\tCT\tTAT\tWT\n";
+    for (int i = 0; i < n; i++)
+        cout << "P" << i << "\t" << at[i] << "\t" << bt[i] << "\t"
+             << ct[i] << "\t" << tat[i] << "\t" << wt[i] << "\n";
+
+    // ---------- Averages ----------
+    float avgTAT = 0, avgWT = 0;
+    for (int i = 0; i < n; i++) {
+        avgTAT += tat[i];
+        avgWT  += wt[i];
+    }
+
+    avgTAT /= n;
+    avgWT  /= n;
+
+    cout << "\nAverage Turnaround Time = " << avgTAT;
+    cout << "\nAverage Waiting Time    = " << avgWT << "\n";
+
+    return 0;
+}
+
+---------------------------------------------
+
+############ PRODUCER COMSUMER SEMAPHORE
+
+#include <iostream>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+
+using namespace std;
+
+int buffer = 0;              
+bool available = false;      
+
+mutex m;
+condition_variable cv;
+
+void producer() {
+    for (int i = 1; i <= 5; i++) {
+        unique_lock<mutex> lock(m);
+
+        while (available)  
+            cv.wait(lock);
+
+        buffer = i;
+        cout << "Producer produced: " << buffer << endl;
+
+        available = true;
+        cv.notify_all();
+    }
+}
+
+void consumer() {
+    for (int i = 1; i <= 5; i++) {
+        unique_lock<mutex> lock(m);
+
+        while (!available)
+            cv.wait(lock);
+
+        cout << "Consumer consumed: " << buffer << endl;
+
+        available = false;
+        cv.notify_all();
+    }
+}
+
+int main() {
+    thread t1(producer);
+    thread t2(consumer);
+
+    t1.join();
+    t2.join();
+
+    return 0;
+}
+
+-----------------------------------------------
+
+######## READER WRITER
+
+#include <stdio.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
+
+sem_t mutex;
+sem_t wrt;
+int rc = 0;
+int data = 0;
+
+void* reader(void* arg) {
+    int id = *(int*)arg;
+    while (1) {
+        sem_wait(&mutex);   //reader entry section
+        rc++;
+        if(rc==1) {
+            sem_wait(&wrt);
+        }
+        sem_post(&mutex);
+
+        //Reading section
+        printf("Reader %d reads data = %d\n", id, data);
+        sleep(1);
+
+        sem_wait(&mutex);   //reader exit section
+        rc--;
+        if(rc==0) {
+            sem_post(&wrt);
+        }
+        sem_post(&mutex);
+        sleep(1);
+    }
+    return NULL;
+}
+
+void* writer(void* arg) {
+    int id = *(int*)arg;
+    while(1) {
+        sem_wait(&wrt);   //writer entry section
+
+        //writing section
+        data++; // Modify shared data
+        printf("Writer %d writes data = %d\n", id, data);
+        sleep(2);
+
+        sem_post(&wrt);   //writer exit section
+        sleep(2);
+    }
+    return NULL;
+}
+
+int main() {
+    pthread_t r[3],w[2];  
+    int r_ids[3]={1,2,3};
+    int w_ids[2]={1,2};
+
+    sem_init(&mutex,0,1);  //initializing semaphores
+    sem_init(&wrt,0,1);
+
+    for(int i=0; i<3; i++) {  //creating reading threads
+        pthread_create(&r[i], NULL, reader, &r_ids[i]);
+    }
+
+    for(int i=0; i<2; i++) {   //creating writer threads
+        pthread_create(&w[i], NULL, writer, &w_ids[i]);
+    }
+
+    for(int i=0; i<3; i++) pthread_join(r[i], NULL);
+    for(int i=0; i<2; i++) pthread_join(w[i], NULL);
+
+    sem_destroy(&mutex);
+    sem_destroy(&wrt);
+
+    return 0;
+}
+
+-----------------------------------------------------------------------------
+
+###### BANKERS ALGO
+
+#include<iostream>
+using namespace std;
+
+class banker {
+public :
+    int n; // processes
+    int m; // resources
+
+    int maxneed[10][10];
+    int allocation[10][10];
+    int remainneed[10][10];
+    int available[10];
+    int safesequence[10];
+
+    void input() {
+        cout << "Enter total number of processes : ";
+        cin >> n;
+
+        cout << "Enter total number of resources : ";
+        cin >> m;
+
+        cout << "Enter the ALLOCATION matrix:\n";
+        for(int i = 0; i < n; i++){
+            for(int j = 0; j < m; j++){
+                cin >> allocation[i][j];
+            }
+        }
+
+        cout << "Enter the MAXIMUM NEED matrix:\n";
+        for(int i = 0; i < n; i++){
+            for(int j = 0; j < m; j++){
+                cin >> maxneed[i][j];
+            }
+        }
+
+        cout << "Enter the CURRENT AVAILABLE resources:\n";
+        for(int j = 0; j < m; j++){
+            cin >> available[j];
+        }
+
+        // Compute remaining need = maxneed - allocation
+        for(int i = 0; i < n; i++){
+            for(int j = 0; j < m; j++){
+                remainneed[i][j] = maxneed[i][j] - allocation[i][j];
+            }
+        } 
+    }
+
+    void checkdeadlock() {
+       bool iscomplete[10] = {false};  //tells whether a process has already executed.
+        int work[10];
+
+        // Initialize work = available
+        for(int j = 0; j < m; j++){
+            work[j] = available[j];
+        }
+
+        int count = 0;    // count means Keeps track of how many processes have been safely completed.
+
+        while(count < n) {
+            bool processfound = false;
+
+            // Find process whose remainneed <= work
+            for(int i = 0; i < n; i++) {
+                if(!iscomplete[i]) {
+
+                    bool canrun = true;
+
+                    for(int j = 0; j < m; j++) {
+                        if(remainneed[i][j] > work[j]) {
+                            canrun = false;
                             break;
                         }
                     }
 
-                    if (nextUse == -1) {
-                        replaceIndex = j;
-                        break;
-                    }
+                    // If process can run safely
+                    if(canrun) {
+                        // Add allocated resources back to work
+                        for(int j = 0; j < m; j++) {
+                            work[j] += allocation[i][j];  //new work
+                        }
 
-                    if (nextUse > farthest) {
-                        farthest = nextUse;
-                        replaceIndex = j;
+                        safesequence[count++] = i;
+                        iscomplete[i] = true;
+                        processfound = true;
                     }
                 }
             }
 
-            frame[replaceIndex] = page;
+            if(!processfound) {
+                cout << "\nNo safe sequence — Deadlock may occur.\n";
+                return;
+            }
         }
 
-        // Print status
-        cout << "After accessing page " << page << " -> ";
-        for (int j = 0; j < frameSize; j++) {
-            if (frame[j] == -1)
+        cout << "\nSystem is in SAFE STATE.\nSafe Sequence: ";
+        for(int i = 0; i < n; i++){
+            cout << "P" << safesequence[i] << " ";
+        }
+        cout << endl;
+    }
+};
+
+int main() {
+    banker b;
+    b.input();
+    b.checkdeadlock();
+    return 0;
+}
+
+----------------------------------------------------------------
+
+####### FIFO
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int pages[20], frames[10];
+    int n, f, pageFaults = 0;
+    int pointer = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for (int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    // Initialize frames
+    for (int i = 0; i < f; i++)
+        frames[i] = -1;
+
+    cout << "\nPage\tFrames\tStatus\n";
+
+    for (int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check if page exists in a frame
+        for (int j = 0; j < f; j++) {
+            if (frames[j] == page) {
+                found = true;
+                break;
+            }
+        }
+
+        // If page not found → Page Fault → Replace using FIFO
+        if (!found) {
+            frames[pointer] = page;
+            pointer = (pointer + 1) % f;
+            pageFaults++;
+        }
+
+        // Print output
+        cout << page << "\t";
+
+        // Print all frame values
+        for (int k = 0; k < f; k++) {
+            if (frames[k] == -1)
                 cout << "- ";
             else
-                cout << frame[j] << " ";
+                cout << frames[k] << " ";
         }
-        cout << (found ? "(Hit)" : "(Miss)") << endl;
+
+        // Print Hit or Fault
+        if (found)
+            cout << "\tHit";
+        else
+            cout << "\tFault";
+
+        cout << endl;
     }
 
-    cout << "\n==============================\n";
-    cout << "Total Page Faults : " << pageFaults << endl;
-    cout << "Total Page Hits   : " << pageHits << endl;
-    cout << "Page Fault Rate   : " << (float)pageFaults / n << endl;
-    cout << "Page Hit Rate     : " << (float)pageHits / n << endl;
-    cout << "==============================\n";
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+
+    return 0;
 }
+
+------------------------------------------------------------------
+
+############# LRU
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int pages[50], frames[10], lastUsed[10];
+    int n, f, pageFaults = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for (int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    // Initialize frames and usage tracker
+    for (int i = 0; i < f; i++) {
+        frames[i] = -1;
+        lastUsed[i] = -1;
+    }
+
+    cout << "\nPage\tFrames\t\tStatus\n";
+
+    for (int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check if page exists in frame (HIT case)
+        for (int j = 0; j < f; j++) {
+            if (frames[j] == page) {
+                found = true;
+                lastUsed[j] = i;  // update recent use
+                break;
+            }
+        }
+
+        // Page Fault
+        if (!found) {
+            int pos = -1;
+
+            // Find empty frame first
+            for (int j = 0; j < f; j++) {
+                if (frames[j] == -1) {
+                    pos = j;
+                    break;
+                }
+            }
+
+            // If no empty frame → apply LRU
+            if (pos == -1) {
+                int lruIndex = 0;
+                int minUsed = lastUsed[0];
+
+                // Find least recently used frame (smallest lastUsed value)
+                for (int j = 1; j < f; j++) {
+                    if (lastUsed[j] < minUsed) {
+                        minUsed = lastUsed[j];
+                        lruIndex = j;
+                    }
+                }
+
+                pos = lruIndex;
+            }
+
+            // Replace page
+            frames[pos] = page;
+            lastUsed[pos] = i;
+            pageFaults++;
+        }
+
+        // Print output
+        cout << page << "\t";
+        for (int j = 0; j < f; j++) {
+            if (frames[j] == -1)
+                cout << "- ";
+            else
+                cout << frames[j] << " ";
+        }
+
+        if (found)
+            cout << "\tHit";
+        else
+            cout << "\tFault";
+
+        cout << endl;
+    }
+
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+
+    return 0;
+}
+
+----------------------------------------------------------------------------------------
+
+############# OPTIMAL
+
+#include <iostream>
+using namespace std;
+
+int main() {
+    int pages[20], frames[10];
+    int n, f, pageFaults = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for(int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    // Initialize frames to empty
+    for(int i = 0; i < f; i++)
+        frames[i] = -1;
+
+    cout << "\nPage\tFrames\tStatus\n";
+
+    for(int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        // Check if page already exists in memory
+        for(int j = 0; j < f; j++) {
+            if(frames[j] == page) {
+                found = true;
+                break;
+            }
+        }
+
+        // If page fault
+        if(!found) {
+            int pos = -1;
+            int farthest = -1;
+
+            // Find an empty frame first
+            for(int j = 0; j < f; j++) {
+                if(frames[j] == -1) {
+                    pos = j;
+                    break;
+                }
+            }
+
+            // If no empty frame, find the one used farthest in future
+            if(pos == -1) {
+                for(int j = 0; j < f; j++) {
+                    int k;
+                    for(k = i + 1; k < n; k++) {
+                        if(frames[j] == pages[k])
+                            break;
+                    }
+
+                    if(k > farthest) {
+                        farthest = k;
+                        pos = j;
+                    }
+                }
+            }
+
+            frames[pos] = page;
+            pageFaults++;
+        }
+
+        // Print frames
+        cout << page << "\t";
+        // Print all frame values
+        for (int k = 0; k < f; k++) {
+            if (frames[k] == -1)
+                cout << "- ";
+            else
+                cout << frames[k] << " ";
+        }
+
+        // Print Hit or Fault
+        if (found)
+            cout << "\tHit";
+        else
+            cout << "\tFault";
+
+        cout << endl;
+    }
+
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+
+    return 0;
+}
+
+--------------------------------------------------------------------
+
+########## PAGE REPLACEMENT
+
+#include <iostream>
+using namespace std;
+
+// ---------------- FIFO ----------------
+void fifo() {
+    int pages[20], frames[10];
+    int n, f, pageFaults = 0;
+    int pointer = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for(int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    for(int i = 0; i < f; i++)
+        frames[i] = -1;
+
+    cout << "\nPage\tFrames\n";
+
+    for(int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        for(int j = 0; j < f; j++)
+            if(frames[j] == page)
+                found = true;
+
+        if(!found) {
+            frames[pointer] = page;
+            pointer = (pointer + 1) % f;
+            pageFaults++;
+        }
+
+        cout << page << "\t";
+        for(int k = 0; k < f; k++)
+            cout << frames[k] << " ";
+        cout << endl;
+    }
+
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+}
+
+// ---------------- LRU ----------------
+void lru() {
+    int pages[20], frames[10], recent[10];
+    int n, f, pageFaults = 0, time = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for(int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    for(int i = 0; i < f; i++)
+        frames[i] = -1;
+
+    cout << "\nPage\tFrames\n";
+
+    for(int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+        time++;
+
+        for(int j = 0; j < f; j++) {
+            if(frames[j] == page) {
+                found = true;
+                recent[j] = time;
+                break;
+            }
+        }
+
+        if(!found) {
+            int pos = -1, minimum = 9999;
+
+            for(int j = 0; j < f; j++) {
+                if(frames[j] == -1) {
+                    pos = j;
+                    break;
+                }
+                if(recent[j] < minimum) {
+                    minimum = recent[j];
+                    pos = j;
+                }
+            }
+
+            frames[pos] = page;
+            recent[pos] = time;
+            pageFaults++;
+        }
+
+        cout << page << "\t";
+        for(int k = 0; k < f; k++)
+            cout << frames[k] << " ";
+        cout << endl;
+    }
+
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+}
+
+// ---------------- OPTIMAL ----------------
+void optimal() {
+    int pages[20], frames[10];
+    int n, f, pageFaults = 0;
+
+    cout << "Enter number of pages: ";
+    cin >> n;
+
+    cout << "Enter page reference string: ";
+    for(int i = 0; i < n; i++)
+        cin >> pages[i];
+
+    cout << "Enter number of frames: ";
+    cin >> f;
+
+    for(int i = 0; i < f; i++)
+        frames[i] = -1;
+
+    cout << "\nPage\tFrames\n";
+
+    for(int i = 0; i < n; i++) {
+        int page = pages[i];
+        bool found = false;
+
+        for(int j = 0; j < f; j++)
+            if(frames[j] == page)
+                found = true;
+
+        if(!found) {
+            int pos = -1, farthest = -1;
+
+            for(int j = 0; j < f; j++) {
+                if(frames[j] == -1) {
+                    pos = j;
+                    break;
+                }
+            }
+
+            if(pos == -1) {
+                for(int j = 0; j < f; j++) {
+                    int k;
+                    for(k = i + 1; k < n; k++)
+                        if(frames[j] == pages[k])
+                            break;
+
+                    if(k > farthest) {
+                        farthest = k;
+                        pos = j;
+                    }
+                }
+            }
+
+            frames[pos] = page;
+            pageFaults++;
+        }
+
+        cout << page << "\t";
+        for(int k = 0; k < f; k++)
+            cout << frames[k] << " ";
+        cout << endl;
+    }
+
+    cout << "\nTotal Page Faults = " << pageFaults << endl;
+}
+
+// ---------------- MAIN MENU ----------------
+int main() {
+    int choice;
+
+    cout << "\nPAGE REPLACEMENT ALGORITHMS\n";
+    cout << "1. FIFO\n2. LRU\n3. OPTIMAL\n";
+    cout << "Enter choice: ";
+    cin >> choice;
+
+    if(choice == 1) fifo();
+    else if(choice == 2) lru();
+    else if(choice == 3) optimal();
+    else cout << "Invalid choice";
+
+    return 0;
+}
+
+----------------------------------------------------------------------------
+
 
 
